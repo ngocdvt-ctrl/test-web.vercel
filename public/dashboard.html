@@ -29,6 +29,12 @@
 
   <!-- CONTENT -->
   <div class="dashboard-content">
+    <div id="dashboard-tabs" class="dashboard-tabs" role="tablist" aria-label="マイページ" hidden>
+      <button id="profile-tab" type="button" role="tab" aria-selected="true" aria-controls="profile-panel">会員情報</button>
+      <button id="users-tab" type="button" role="tab" aria-selected="false" aria-controls="users-panel" tabindex="-1">会員一覧</button>
+    </div>
+
+    <section id="profile-panel" role="tabpanel" aria-labelledby="profile-tab">
     <table class="profile-table">
       <tr>
         <th>名前</th>
@@ -65,22 +71,29 @@
       </tr>
     </table>
 
-    <!-- ADMIN -->
-    <div id="admin-section">
-      <h3>管理者機能</h3>
+    </section>
 
-      <div id="admin-controls">
-        <input id="admin-email" type="email" placeholder="ユーザーのメール" />
-        <select id="admin-role" required>
-          <option value="" selected disabled>ロール</option>
-          <option value="user">user</option>
-          <option value="admin">admin</option>
-        </select>
-        <button id="change-role-btn" type="button">ロール変更</button>
+    <section id="users-panel" role="tabpanel" aria-labelledby="users-tab" hidden>
+      <h2>会員一覧</h2>
+      <p class="users-note">パスワードは安全のため表示されません。</p>
+      <p id="users-message" role="status" aria-live="polite"></p>
+      <div class="users-table-wrapper">
+        <table class="users-table">
+          <thead>
+            <tr>
+              <th scope="col">名前</th>
+              <th scope="col">Eメール</th>
+              <th scope="col">電話番号</th>
+              <th scope="col">ロール</th>
+              <th scope="col">状態</th>
+              <th scope="col">登録日</th>
+              <th scope="col">操作</th>
+            </tr>
+          </thead>
+          <tbody id="users-list"></tbody>
+        </table>
       </div>
-
-      <div id="admin-message"></div>
-    </div>
+    </section>
   </div>
 
   <script src="auth.js"></script>
@@ -88,12 +101,6 @@
   <script>
     let currentUser = null;
     let editing = null;
-
-    function setAdminMessage(text, ok) {
-      const el = document.getElementById("admin-message");
-      el.textContent = text || "";
-      el.style.color = ok ? "green" : "red";
-    }
 
     // Protect page + fill UI
     protectPage((user) => {
@@ -107,11 +114,109 @@
       document.getElementById("profile-email").textContent = user.email ?? "";
       document.getElementById("profile-role").textContent = user.role ?? "";
 
-      document.getElementById("admin-section").style.display =
-        user.role === "admin" ? "block" : "none";
+      document.getElementById("dashboard-tabs").hidden = user.role !== "admin";
 
       document.body.classList.remove("is-protected");
     });
+
+    const tabs = [
+      document.getElementById("profile-tab"),
+      document.getElementById("users-tab"),
+    ];
+
+    function selectTab(selected) {
+      tabs.forEach((tab) => {
+        const active = tab === selected;
+        tab.setAttribute("aria-selected", String(active));
+        tab.tabIndex = active ? 0 : -1;
+        document.getElementById(tab.getAttribute("aria-controls")).hidden = !active;
+      });
+      if (selected.id === "users-tab") loadUsers();
+    }
+
+    tabs.forEach((tab) => {
+      tab.addEventListener("click", () => selectTab(tab));
+      tab.addEventListener("keydown", (e) => {
+        if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+        e.preventDefault();
+        const next = tabs[tab === tabs[0] ? 1 : 0];
+        selectTab(next);
+        next.focus();
+      });
+    });
+
+    async function loadUsers() {
+      const message = document.getElementById("users-message");
+      const list = document.getElementById("users-list");
+      list.replaceChildren();
+      message.textContent = "読み込み中...";
+
+      try {
+        const res = await fetch("/api/admin/users", {
+          credentials: "include",
+          cache: "no-store",
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          message.textContent = data.message || "会員一覧を取得できませんでした";
+          return;
+        }
+
+        data.users.forEach((user) => {
+          const row = document.createElement("tr");
+          const date = user.created_at
+            ? new Date(user.created_at).toLocaleDateString("ja-JP")
+            : "";
+          [user.name, user.email, user.phone, user.role, user.status, date].forEach((value) => {
+            const cell = document.createElement("td");
+            cell.textContent = value ?? "";
+            row.appendChild(cell);
+          });
+          const action = document.createElement("td");
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "btn btn-outline delete-user-btn";
+          button.textContent = "削除";
+          button.disabled = String(user.id) === String(currentUser.id);
+          button.setAttribute("aria-label", `${user.name}（${user.email}）を削除`);
+          if (button.disabled) button.title = "自分自身は削除できません";
+          button.addEventListener("click", () => deleteUser(user, button));
+          action.appendChild(button);
+          row.appendChild(action);
+          list.appendChild(row);
+        });
+        message.textContent = data.users.length ? "" : "登録された会員はいません";
+      } catch (err) {
+        console.error("Failed to load users:", err);
+        message.textContent = "会員一覧を取得できませんでした。もう一度お試しください。";
+      }
+    }
+
+    async function deleteUser(user, button) {
+      if (!confirm(`「${user.name}（${user.email}）」を削除しますか？この操作は取り消せません。`)) return;
+
+      const message = document.getElementById("users-message");
+      button.disabled = true;
+      try {
+        const res = await fetch("/api/admin/users", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({ id: String(user.id) }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          message.textContent = data.message || "会員を削除できませんでした";
+          button.disabled = false;
+          return;
+        }
+        await loadUsers();
+      } catch (err) {
+        console.error("Failed to delete user:", err);
+        message.textContent = "会員を削除できませんでした。もう一度お試しください。";
+        button.disabled = false;
+      }
+    }
 
     // Inline edit (name/phone)
     document.addEventListener("click", async (e) => {
@@ -173,41 +278,6 @@
       };
     });
 
-    // Admin: change role
-    document.getElementById("change-role-btn").addEventListener("click", async () => {
-      const email = document.getElementById("admin-email").value.trim();
-      const role = document.getElementById("admin-role").value;
-
-      setAdminMessage("", true);
-
-      if (!email) {
-        setAdminMessage("メールアドレスを入力してください", false);
-        return;
-      }
-
-      if (!confirm(`「${email}」を ${role} に変更しますか？`)) return;
-
-      try {
-        const res = await fetch("/api/admin/users/role", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({ email, role }),
-        });
-
-        const data = await res.json().catch(() => ({}));
-
-        if (res.status === 204) {
-          setAdminMessage("ロールを変更しました", true);
-          return;
-        }
-
-        setAdminMessage(data.message || "エラーが発生しました", false);
-      } catch (err) {
-        console.error(err);
-        setAdminMessage("通信エラーが発生しました", false);
-      }
-    });
   </script>
 </body>
 </html>

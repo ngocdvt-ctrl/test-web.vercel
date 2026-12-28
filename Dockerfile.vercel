@@ -1,0 +1,15 @@
+FROM maven:3.9-eclipse-temurin-21 AS build
+WORKDIR /app
+COPY pom.xml .
+RUN mvn -B dependency:go-offline
+COPY src ./src
+RUN mvn -B package
+
+FROM eclipse-temurin:21-jre
+WORKDIR /app
+COPY --from=build /app/target/ngoc-web-1.0.0.jar /app/app.jar
+COPY public /app/public
+ENV PORT=80
+ENV NODE_ENV=production
+EXPOSE 80
+CMD ["java", "-jar", "/app/app.jar"]

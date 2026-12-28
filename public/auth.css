@@ -119,6 +119,52 @@ body.is-protected{ visibility: hidden; }
   padding:0 20px 40px;
 }
 
+.dashboard-tabs{
+  display:flex;
+  gap:8px;
+  border-bottom:1px solid var(--border);
+}
+.dashboard-tabs[hidden]{ display:none; }
+.dashboard-tabs button{
+  padding:10px 16px;
+  border:0;
+  border-bottom:3px solid transparent;
+  background:transparent;
+  color:var(--muted);
+  font:inherit;
+  font-weight:700;
+  cursor:pointer;
+}
+.dashboard-tabs button[aria-selected="true"]{
+  border-bottom-color:var(--primary);
+  color:var(--primary);
+}
+
+#users-panel{ padding-top:20px; }
+#users-panel h2{ font-size:18px; }
+.users-note{ margin:8px 0; color:var(--muted); font-size:13px; }
+#users-message{ margin:8px 0; }
+.users-table-wrapper{
+  overflow-x:auto;
+  background:#fff;
+  border:1px solid var(--border);
+  border-radius:12px;
+}
+.users-table{
+  width:100%;
+  border-collapse:collapse;
+  text-align:left;
+}
+.users-table th,
+.users-table td{
+  padding:12px;
+  border-bottom:1px solid var(--border);
+  white-space:nowrap;
+}
+.users-table th{ background:#f8fafc; }
+.users-table tbody tr:last-child td{ border-bottom:0; }
+.delete-user-btn{ color:var(--danger); }
+
 /* Profile table */
 .profile-table{
   width:100%;
@@ -159,36 +205,3 @@ td.action{ width:110px; text-align:right; }
   cursor:pointer;
 }
 .edit-btn:hover{ background:#f8fafc; border-color:#cbd5e1; }
-
-/* Admin section */
-#admin-section{
-  display:none;
-  margin-top:40px;
-  border-top:1px solid var(--border);
-  padding-top:24px;
-}
-#admin-section h3{ font-size:18px; margin-bottom:12px; }
-
-#admin-controls{
-  display:flex;
-  gap:10px;
-  align-items:center;
-  flex-wrap:wrap;
-}
-#admin-email{ width:280px; }
-#admin-email, #admin-role{
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-}
-#change-role-btn{
-  padding: 10px 14px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background:#fff;
-  font-weight:700;
-  cursor:pointer;
-}
-#change-role-btn:hover{ background:#f8fafc; border-color:#cbd5e1; }
-
-#admin-message{ margin-top:10px; font-size:13px; }

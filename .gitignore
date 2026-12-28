@@ -39,6 +39,7 @@ Thumbs.db
 # Test / Coverage
 # ===============================
 coverage/
+target/
 
 # ===============================
 # Misc

@@ -17,7 +17,7 @@
         <div class="content">
           <div class="label">メールアドレス確認が必要です</div>
           <div class="c-help">
-            ご登録ありがとうございます。以下のメールアドレス宛に確認メールを送信しました。<br />
+            ご登録ありがとうございます。以下のメールアドレスをご確認ください。<br />
             メール内のリンクをクリックして、登録を完了してください。
           </div>
 
@@ -180,6 +180,11 @@
       }
 
       document.getElementById("email-view").textContent = email || "-";
+
+      if (sessionStorage.getItem("emailSent") === "false") {
+        setErr("確認メールを送信できませんでした。再送をお試しください。");
+      }
+      sessionStorage.removeItem("emailSent");
 
       if (!email) {
         setErr("メールアドレスが見つかりません。最初から登録をやり直してください。");
