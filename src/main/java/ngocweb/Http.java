@@ -1,4 +1,4 @@
-package vn.ngoc.web;
+package ngocweb;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;

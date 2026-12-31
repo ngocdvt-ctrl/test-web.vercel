@@ -1,4 +1,4 @@
-package vn.ngoc.web;
+package ngocweb;
 
 import java.net.URI;
 import java.net.URLDecoder;

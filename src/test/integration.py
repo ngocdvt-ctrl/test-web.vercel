@@ -216,7 +216,7 @@ try:
         "run", "-d", "--name", mail_app, "--network", network, "-p", "127.0.0.1::8080",
         "-e", "DATABASE_URL=postgresql://test:test@db:5432/test?sslmode=disable",
         "ngoc-web-migration-test-build:local",
-        "java", "-cp", "target/test-classes:target/ngoc-web-1.0.0.jar", "vn.ngoc.web.TestMailServer",
+        "java", "-cp", "target/test-classes:target/ngoc-web-1.0.0.jar", "ngocweb.TestMailServer",
     )
     mail_port = int(docker("port", mail_app, "8080/tcp").rsplit(":", 1)[1])
     for _ in range(60):

@@ -1,4 +1,4 @@
-package vn.ngoc.web;
+package ngocweb;
 
 import com.sun.net.httpserver.HttpExchange;
 import java.io.IOException;

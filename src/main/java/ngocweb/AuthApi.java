@@ -1,4 +1,4 @@
-package vn.ngoc.web;
+package ngocweb;
 
 import at.favre.lib.crypto.bcrypt.BCrypt;
 import at.favre.lib.crypto.bcrypt.LongPasswordStrategies;

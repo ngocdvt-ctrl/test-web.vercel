@@ -1,4 +1,4 @@
-package vn.ngoc.web;
+package ngocweb;
 
 import com.google.auth.oauth2.ServiceAccountCredentials;
 import com.google.cloud.storage.BlobInfo;

@@ -51,7 +51,7 @@
               <transformers>
                 <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
                 <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
-                  <mainClass>vn.ngoc.web.Main</mainClass>
+                  <mainClass>ngocweb.Main</mainClass>
                 </transformer>
               </transformers>
               <filters>
