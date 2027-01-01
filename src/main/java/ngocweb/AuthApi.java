@@ -20,7 +20,7 @@ import java.util.UUID;
 
 final class AuthApi {
     private static final SecureRandom RANDOM = new SecureRandom();
-    private static final int SESSION_SECONDS = 7 * 24 * 60 * 60;
+    private static final int SESSION_SECONDS = 3 * 60 * 60;
     private static final int MAX_LOGIN_ATTEMPTS = 5;
     private static final String LOCKED_MESSAGE =
             "ログインに5回失敗したため、このメールアドレスはロックされました。管理者にお問い合わせください。";
@@ -93,9 +93,10 @@ final class AuthApi {
                 resetLoginAttempts(db, userId);
                 String session = token();
                 try (PreparedStatement insert = db.prepareStatement(
-                        "INSERT INTO sessions (user_id, session_token, expires_at) VALUES (?, ?, now() + interval '7 days')")) {
+                        "INSERT INTO sessions (user_id, session_token, expires_at) VALUES (?, ?, now() + ? * interval '1 second')")) {
                     insert.setObject(1, user.getObject("id"));
                     insert.setString(2, session);
+                    insert.setInt(3, SESSION_SECONDS);
                     insert.executeUpdate();
                 }
                 setCookie(exchange, session, SESSION_SECONDS);
@@ -284,6 +285,7 @@ final class AuthApi {
     }
 
     static void me(HttpExchange exchange) throws Exception {
+        exchange.getResponseHeaders().set("Cache-Control", "no-store");
         if (!Api.method(exchange, "GET, PATCH")) return;
         String session = Http.cookie(exchange, cookieName());
         if (session == null || session.isEmpty()) {
@@ -336,11 +338,13 @@ final class AuthApi {
                     }
                 }
                 try (PreparedStatement refresh = db.prepareStatement(
-                        "UPDATE sessions SET expires_at = now() + interval '7 days' WHERE session_token = ?")) {
-                    refresh.setString(1, session);
+                        "UPDATE sessions SET expires_at = now() + ? * interval '1 second' WHERE session_token = ?")) {
+                    refresh.setInt(1, SESSION_SECONDS);
+                    refresh.setString(2, session);
                     refresh.executeUpdate();
                 }
                 db.commit();
+                setCookie(exchange, session, SESSION_SECONDS);
                 user.remove("status");
                 Http.json(exchange, 200, user);
             } catch (Exception e) {

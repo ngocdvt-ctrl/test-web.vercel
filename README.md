@@ -38,11 +38,24 @@ viết và tệp; `Database.java` kết nối PostgreSQL; `Mail.java` gửi emai
    - `GCS_BUCKET`, `GCS_SERVICE_ACCOUNT_JSON_B64`: bucket và JSON service account
      được mã hóa base64, dùng để tạo signed URL tải tệp.
    - `COOKIE_NAME`: tùy chọn, mặc định `session`; giữ giống cấu hình cũ.
+   - `CRON_SECRET`: chuỗi ngẫu nhiên dài ít nhất 16 ký tự chữ và số, cấu hình cho
+     Production để Vercel xác thực job dọn session. Không commit giá trị này.
    - `PORT`: tùy chọn; container mặc định dùng `80`. Nếu đặt biến này trên Vercel,
      cổng Java và cổng Vercel sẽ dùng giá trị đó.
 3. Kiểm tra một Preview Deployment trước khi đưa lên production: đăng nhập bằng tài
    khoản cũ, đăng ký/xác nhận và gửi lại email, quản lý thành viên, xem bài viết và tải tệp. Dữ liệu production không
    tự được thay đổi schema khi deploy.
+
+Session mới có hạn 3 giờ; mỗi lần `GET` hoặc `PATCH /api/me` thành công sẽ gia hạn
+cả database và cookie thêm 3 giờ. Các session cũ giữ hạn hiện tại cho đến khi được
+gia hạn hoặc hết hạn.
+
+Vercel Cron gọi `/api/cron/cleanup-sessions` mỗi ngày lúc 03:00 UTC để xóa các
+session đã hết hạn. Gói Hobby có thể chạy bất kỳ lúc nào trong khoảng 03:00–03:59 UTC.
+Job chỉ chạy trên production; cần cấu hình `CRON_SECRET` **trước khi deploy**, rồi
+kiểm tra Cron Jobs và log trên Vercel. Nếu thiếu secret, endpoint trả 503; nếu job
+thất bại, Vercel không tự thử lại. Session hết hạn vẫn bị từ chối ngay cả khi chưa
+được dọn. Job định kỳ có thể đánh thức Neon và phát sinh chi phí.
 
 Các script trong `db` dành cho **database trống**, chạy theo thứ tự số. Chúng không
 phải migration cho database đang sử dụng; không chạy lại trên production. Ngoại lệ:

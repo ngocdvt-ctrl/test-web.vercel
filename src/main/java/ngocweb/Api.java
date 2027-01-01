@@ -2,6 +2,10 @@ package ngocweb;
 
 import com.sun.net.httpserver.HttpExchange;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.util.Map;
 
 final class Api {
@@ -18,6 +22,7 @@ final class Api {
                 case "/api/me" -> AuthApi.me(exchange);
                 case "/api/admin/users" -> AuthApi.users(exchange);
                 case "/api/admin/users/role" -> AuthApi.role(exchange);
+                case "/api/cron/cleanup-sessions" -> cleanupSessions(exchange);
                 default -> {
                     String[] parts = path.split("/");
                     if (parts.length == 4 && parts[2].equals("posts")) {
@@ -33,6 +38,30 @@ final class Api {
             }
         } catch (Http.BadRequest e) {
             Http.json(exchange, 400, Map.of("message", e.getMessage()));
+        }
+    }
+
+    private static void cleanupSessions(HttpExchange exchange) throws Exception {
+        exchange.getResponseHeaders().set("Cache-Control", "no-store");
+        if (!method(exchange, "GET")) return;
+        String secret = System.getenv("CRON_SECRET");
+        if (secret == null || secret.isBlank()) {
+            System.err.println("Session cleanup unavailable: CRON_SECRET is not configured");
+            Http.json(exchange, 503, Map.of("message", "Session cleanup is not configured"));
+            return;
+        }
+        String authorization = exchange.getRequestHeaders().getFirst("Authorization");
+        if (authorization == null || !MessageDigest.isEqual(
+                ("Bearer " + secret).getBytes(StandardCharsets.UTF_8),
+                authorization.getBytes(StandardCharsets.UTF_8))) {
+            Http.json(exchange, 401, Map.of("message", "Unauthorized"));
+            return;
+        }
+        try (Connection db = Database.connect();
+             PreparedStatement delete = db.prepareStatement("DELETE FROM sessions WHERE expires_at < now()")) {
+            int deleted = delete.executeUpdate();
+            System.out.println("Session cleanup deleted " + deleted + " expired session(s)");
+            Http.json(exchange, 200, Map.of("deleted", deleted));
         }
     }
 

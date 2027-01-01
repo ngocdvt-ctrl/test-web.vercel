@@ -17,6 +17,7 @@ suffix = uuid.uuid4().hex[:12]
 network = f"ngoc-test-{suffix}"
 database = f"ngoc-test-db-{suffix}"
 app = f"ngoc-test-app-{suffix}"
+unconfigured_app = f"ngoc-test-unconfigured-{suffix}"
 mail_app = f"ngoc-test-mail-{suffix}"
 post_id = "00000000-0000-4000-8000-000000000001"
 attachment_id = "00000000-0000-4000-8000-000000000002"
@@ -35,11 +36,13 @@ def sql(statement):
     )
 
 
-def request(method, path, body=None, cookie=None, target_port=None):
+def request(method, path, body=None, cookie=None, target_port=None, authorization=None):
     connection = http.client.HTTPConnection("127.0.0.1", target_port or port, timeout=15)
     headers = {}
     if cookie:
         headers["Cookie"] = cookie
+    if authorization:
+        headers["Authorization"] = authorization
     if body is not None:
         headers["Content-Type"] = "application/json"
         body = json.dumps(body).encode()
@@ -93,6 +96,7 @@ try:
         "run", "-d", "--name", app, "--network", network, "-p", "127.0.0.1::80",
         "-e", "DATABASE_URL=postgresql://test:test@db:5432/test?sslmode=disable",
         "-e", "NODE_ENV=development",
+        "-e", "CRON_SECRET=test-cron-secret-1234",
         "-e", "GCS_BUCKET=test-bucket",
         "-e", "GCS_SERVICE_ACCOUNT_JSON_B64=" + credentials,
         "ngoc-web-migration-test:local",
@@ -154,15 +158,56 @@ try:
     status, headers, _ = request("POST", "/api/login", {"email": account["email"], "password": account["password"]})
     expect(status, 200)
     cookie = headers["set-cookie"].split(";", 1)[0]
-    status, _, data = request("GET", "/api/me", cookie=cookie)
+    assert "Max-Age=10800" in headers["set-cookie"]
+    token = cookie.split("=", 1)[1]
+    def session_has_three_hours():
+        return sql(f"""SELECT expires_at BETWEEN now() + interval '2 hours 59 minutes'
+                       AND now() + interval '3 hours'
+                       FROM sessions WHERE session_token = '{token}';""")
+
+    expect(session_has_three_hours(), "t")
+    sql(f"UPDATE sessions SET expires_at = now() + interval '10 minutes' WHERE session_token = '{token}';")
+    status, headers, _ = request("PATCH", "/api/me", {"name": ""}, cookie)
+    expect(status, 400)
+    assert "set-cookie" not in headers
+    expect(sql(f"""SELECT expires_at < now() + interval '11 minutes' FROM sessions
+                   WHERE session_token = '{token}';"""), "t")
+    status, headers, data = request("GET", "/api/me", cookie=cookie)
     expect(status, 200)
     expect(json.loads(data)["name"], "Test")
-    status, _, data = request("PATCH", "/api/me", {"name": "Updated", "phone": ""}, cookie)
+    expect(headers.get("cache-control"), "no-store")
+    assert headers["set-cookie"].startswith(cookie + ";")
+    assert "Max-Age=10800" in headers["set-cookie"]
+    expect(session_has_three_hours(), "t")
+    sql(f"UPDATE sessions SET expires_at = now() + interval '10 minutes' WHERE session_token = '{token}';")
+    status, headers, data = request("PATCH", "/api/me", {"name": "Updated", "phone": ""}, cookie)
     expect(status, 200)
     expect(json.loads(data)["phone"], None)
+    assert headers["set-cookie"].startswith(cookie + ";")
+    assert "Max-Age=10800" in headers["set-cookie"]
+    expect(session_has_three_hours(), "t")
     status, _, data = request("PATCH", "/api/me", {"name": "Again"}, cookie)
     expect(status, 200)
     expect(json.loads(data)["phone"], None)
+    sql("""
+        INSERT INTO sessions (user_id, session_token, expires_at)
+        SELECT id, 'expired-test-session', now() - interval '1 minute'
+        FROM users WHERE email = 'test@example.test';
+    """)
+    status, headers, _ = request("GET", "/api/me", cookie="session=expired-test-session")
+    expect(status, 401)
+    assert "Max-Age=0" in headers["set-cookie"]
+    expect(request("GET", "/api/cron/cleanup-sessions")[0], 401)
+    expect(request("GET", "/api/cron/cleanup-sessions", authorization="Bearer wrong")[0], 401)
+    expect(request("POST", "/api/cron/cleanup-sessions", authorization="Bearer test-cron-secret-1234")[0], 405)
+    expect(sql("SELECT count(*) FROM sessions WHERE session_token = 'expired-test-session';"), "1")
+    status, headers, data = request("GET", "/api/cron/cleanup-sessions", authorization="Bearer test-cron-secret-1234")
+    expect(status, 200)
+    expect(headers.get("cache-control"), "no-store")
+    expect(json.loads(data)["deleted"], 1)
+    expect(sql("SELECT count(*) FROM sessions WHERE session_token = 'expired-test-session';"), "0")
+    expect(sql(f"SELECT count(*) FROM sessions WHERE session_token = '{token}';"), "1")
+    expect(request("GET", "/api/me", cookie=cookie)[0], 200)
     status, headers, data = request("GET", f"/api/posts/{post_id}/attachments", cookie=cookie)
     expect(status, 200)
     expect(headers.get("cache-control"), "no-store")
@@ -228,6 +273,21 @@ try:
     expect(request("POST", "/api/logout", cookie=cookie)[0], 204)
     expect(request("GET", "/api/me", cookie=cookie)[0], 401)
 
+    docker("run", "-d", "--name", unconfigured_app, "--network", network,
+           "-p", "127.0.0.1::80", "ngoc-web-migration-test:local")
+    unconfigured_port = int(docker("port", unconfigured_app, "80/tcp").rsplit(":", 1)[1])
+    for _ in range(60):
+        try:
+            if request("GET", "/", target_port=unconfigured_port)[0] == 200:
+                break
+        except OSError:
+            pass
+        time.sleep(1)
+    else:
+        raise RuntimeError("Unconfigured application did not start")
+    expect(request("GET", "/api/cron/cleanup-sessions", target_port=unconfigured_port,
+                   authorization="Bearer test-cron-secret-1234")[0], 503)
+
     docker(
         "run", "-d", "--name", mail_app, "--network", network, "-p", "127.0.0.1::8080",
         "-e", "DATABASE_URL=postgresql://test:test@db:5432/test?sslmode=disable",
@@ -287,10 +347,10 @@ try:
     expect(json.loads(data)["emailSent"], False)
     print("Integration tests passed")
 except Exception:
-    for container in (app, mail_app, database):
+    for container in (app, unconfigured_app, mail_app, database):
         logs = subprocess.run(["docker", "logs", container], text=True, capture_output=True)
         print(logs.stdout + logs.stderr, file=sys.stderr)
     raise
 finally:
-    docker("rm", "-f", app, mail_app, database, check=False)
+    docker("rm", "-f", app, unconfigured_app, mail_app, database, check=False)
     docker("network", "rm", network, check=False)

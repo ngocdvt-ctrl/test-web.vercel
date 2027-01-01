@@ -149,11 +149,11 @@ sequenceDiagram
     J->>D: SELECT user theo email (đã đổi thành chữ thường)
     J->>D: tăng users.failed_login_count (đủ 5 thì trả 423)
     J->>J: kiểm tra status và bcrypt
-    J->>D: đúng mật khẩu: xóa bộ đếm, INSERT session (7 ngày)
+    J->>D: đúng mật khẩu: xóa bộ đếm, INSERT session (3 giờ)
     J-->>B: Set-Cookie (HttpOnly, SameSite=Lax)
     B->>J: GET /api/me (kèm cookie)
-    J->>D: JOIN sessions và users
-    J-->>B: thông tin + role
+    J->>D: JOIN sessions và users, gia hạn session thêm 3 giờ
+    J-->>B: thông tin + role, Set-Cookie mới (3 giờ)
 ```
 
 ## 8. Thư viện, biến môi trường, kiểm thử
@@ -167,7 +167,7 @@ sequenceDiagram
 | `google-cloud-storage` | Signed URL |
 
 Biến môi trường: `DATABASE_URL`, `APP_BASE_URL`, `BREVO_API_KEY`, `MAIL_FROM`,
-`GCS_BUCKET`, `GCS_SERVICE_ACCOUNT_JSON_B64`, `COOKIE_NAME`, `PORT`
+`GCS_BUCKET`, `GCS_SERVICE_ACCOUNT_JSON_B64`, `COOKIE_NAME`, `CRON_SECRET`, `PORT`
 (chi tiết trong [README.md](README.md)).
 
 Kiểm thử: [integration.py](src/test/integration.py) dựng PostgreSQL và ứng dụng trong container tạm rồi gọi API; [TestMailServer.java](src/test/java/ngocweb/TestMailServer.java)
@@ -207,7 +207,8 @@ giả lập Brevo.
   khóa tạm thời, giới hạn theo IP hoặc mở khóa qua email.
 - Chưa có nút mở khóa cho admin hay chức năng đặt lại mật khẩu; hiện phải mở khóa bằng SQL.
 - Thông báo "còn N lần", 403, 423 và lỗi 409 khi đăng ký cho biết email nào đã tồn tại.
-- Session hết hạn không được dọn khỏi bảng `sessions`.
+- Session hết hạn được Vercel Cron dọn mỗi ngày; nếu job thất bại, bản ghi vẫn còn
+  đến lần chạy thành công tiếp theo, nhưng session đã hết hạn không thể xác thực.
 
 Thứ tự đọc code gợi ý: `Main` → `Api` → `Http` → `Database` → `AuthApi.login` →
 `AuthApi.register` → `PostsApi` → `Mail`.
