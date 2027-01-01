@@ -10,7 +10,7 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 
-<body class="is-protected">
+<body class="dashboard-page is-protected">
   <!-- HEADER -->
 <div class="dashboard-header">
   <a class="brand" href="index.html" aria-label="ngoc-web home">
@@ -23,7 +23,10 @@
 
   <div class="dashboard-title" id="dashboard-title">Dashboard</div>
 
-  <button type="button" class="back-btn" onclick="logout()">ログアウト</button>
+  <button type="button" class="back-btn dashboard-logout" onclick="logout()">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17v2H5V5h5v2M14 8l4 4-4 4M8 12h10"/></svg>
+    ログアウト
+  </button>
 </div>
 
 
@@ -37,36 +40,42 @@
     <section id="profile-panel" role="tabpanel" aria-labelledby="profile-tab">
     <table class="profile-table">
       <tr>
-        <th>名前</th>
+        <th scope="row">名前</th>
         <td id="profile-name">---</td>
         <td class="action">
-          <button class="edit-btn" data-field="name">編集</button>
+          <button type="button" class="edit-btn" data-field="name" aria-label="名前を編集">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20H4v-4L16 4a2.8 2.8 0 0 1 4 4L8 20M14 6l4 4"/></svg>
+            編集
+          </button>
         </td>
       </tr>
 
       <tr>
-        <th>電話番号</th>
+        <th scope="row">電話番号</th>
         <td id="profile-phone">---</td>
         <td class="action">
-          <button class="edit-btn" data-field="phone">編集</button>
+          <button type="button" class="edit-btn" data-field="phone" aria-label="電話番号を編集">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20H4v-4L16 4a2.8 2.8 0 0 1 4 4L8 20M14 6l4 4"/></svg>
+            編集
+          </button>
         </td>
       </tr>
 
       <tr>
-        <th>Eメール</th>
+        <th scope="row">Eメール</th>
         <td id="profile-email">---</td>
         <td class="action"></td>
       </tr>
 
       <tr>
-        <th>ロール</th>
-        <td id="profile-role">---</td>
+        <th scope="row">ロール</th>
+        <td><span id="profile-role" class="profile-role">---</span></td>
         <td class="action"></td>
       </tr>
 
       <tr>
-        <th>パスワード</th>
-        <td>********</td>
+        <th scope="row">パスワード</th>
+        <td>••••••••</td>
         <td class="action"></td>
       </tr>
     </table>

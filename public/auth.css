@@ -104,40 +104,71 @@ body{
 /* Hide until protectPage finishes */
 body.is-protected{ visibility: hidden; }
 
-.dashboard-header{
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  max-width:1200px;
-  margin:0 auto;
-  padding:20px;
+body.dashboard-page{
+  padding:0;
+  background:#f3f5f8;
 }
-.dashboard-title{ font-size:22px; font-weight:700; }
-.dashboard-content{
-  max-width:1200px;
+
+.dashboard-header{
+  display:grid;
+  grid-template-columns:1fr auto 1fr;
+  align-items:center;
+  gap:20px;
+  width:calc(100% - 8%);
+  max-width:1440px;
   margin:0 auto;
-  padding:0 20px 40px;
+  padding:60px 0 28px;
+}
+.dashboard-header .brand{ min-width:0; }
+.dashboard-header .brand-mark{ width:46px; height:46px; flex:none; }
+.dashboard-header .brand-name{ font-size:18px; white-space:nowrap; }
+.dashboard-header .brand-sub{ white-space:nowrap; }
+.dashboard-title{
+  font-size:24px;
+  font-weight:700;
+  text-align:center;
+  overflow-wrap:anywhere;
+}
+.dashboard-logout{
+  justify-self:end;
+  font:inherit;
+  font-weight:700;
+  color:#374151;
+  box-shadow:0 1px 3px rgba(2,6,23,.06);
+}
+.dashboard-logout svg,
+.edit-btn svg{
+  width:20px;
+  height:20px;
+  flex:none;
+}
+.dashboard-content{
+  width:calc(100% - 8%);
+  max-width:1440px;
+  margin:0 auto;
+  padding:0 0 40px;
 }
 
 .dashboard-tabs{
   display:flex;
-  gap:8px;
-  border-bottom:1px solid var(--border);
+  border-bottom:1px solid #d1d5db;
 }
 .dashboard-tabs[hidden]{ display:none; }
 .dashboard-tabs button{
-  padding:10px 16px;
-  border:0;
-  border-bottom:3px solid transparent;
+  margin-bottom:-1px;
+  padding:12px 20px;
+  border:1px solid #d1d5db;
+  border-radius:10px 10px 0 0;
   background:transparent;
-  color:var(--muted);
+  color:#4b5563;
   font:inherit;
   font-weight:700;
   cursor:pointer;
 }
 .dashboard-tabs button[aria-selected="true"]{
-  border-bottom-color:var(--primary);
-  color:var(--primary);
+  border-bottom-color:#fff;
+  background:#fff;
+  color:#111827;
 }
 
 #users-panel{ padding-top:20px; }
@@ -231,26 +262,40 @@ body.is-protected{ visibility: hidden; }
 /* Profile table */
 .profile-table{
   width:100%;
-  border-collapse:collapse;
-  margin-top:20px;
+  border-collapse:separate;
+  border-spacing:0;
+  margin-top:24px;
   background:#fff;
-  border:1px solid var(--border);
+  border:1px solid #d1d5db;
   border-radius: 12px;
   overflow:hidden;
+  box-shadow:0 1px 3px rgba(2,6,23,.08);
 }
 .profile-table th,
 .profile-table td{
   border-bottom:1px solid var(--border);
-  padding:12px 10px;
+  padding:15px 12px;
   vertical-align:middle;
+  overflow-wrap:anywhere;
 }
 .profile-table tr:last-child th,
 .profile-table tr:last-child td{
   border-bottom:none;
 }
 .profile-table th{
-  width:180px;
+  width:15.5%;
+  min-width:140px;
   background:#f8fafc;
+  font-weight:700;
+  white-space:nowrap;
+}
+
+.profile-role{
+  display:inline-block;
+  padding:3px 10px;
+  border-radius:8px;
+  background:#dbeafe;
+  font-size:14px;
   font-weight:700;
 }
 
@@ -260,11 +305,44 @@ td.action{ width:110px; text-align:right; }
   display:inline-flex;
   align-items:center;
   justify-content:center;
+  gap:8px;
   padding: 8px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
+  border-radius: 8px;
+  border: 1px solid #d1d5db;
   background:#fff;
+  color:var(--text);
+  font:inherit;
   font-weight:700;
   cursor:pointer;
+  white-space:nowrap;
+  box-shadow:0 1px 2px rgba(2,6,23,.05);
 }
 .edit-btn:hover{ background:#f8fafc; border-color:#cbd5e1; }
+.edit-btn:disabled{ opacity:.6; cursor:not-allowed; }
+
+@media (max-width:680px){
+  .dashboard-header,
+  .dashboard-content{ width:calc(100% - 32px); }
+  .dashboard-header{
+    grid-template-columns:1fr auto;
+    gap:20px 12px;
+    padding:24px 0;
+  }
+  .dashboard-title{
+    grid-column:1 / -1;
+    grid-row:2;
+    font-size:20px;
+  }
+  .dashboard-logout{ grid-column:2; grid-row:1; }
+  .profile-table th{ width:25%; min-width:82px; }
+  .profile-table th,
+  .profile-table td{ padding:12px 8px; }
+  td.action{ width:1%; }
+  .edit-btn{ gap:4px; padding:7px; }
+  .edit-btn svg{ width:16px; height:16px; }
+}
+
+@media (max-width:360px){
+  .dashboard-header .brand-mark{ width:38px; height:38px; }
+  .dashboard-header .brand-sub{ display:none; }
+}
