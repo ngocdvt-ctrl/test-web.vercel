@@ -21,6 +21,9 @@ import java.util.UUID;
 final class AuthApi {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final int SESSION_SECONDS = 7 * 24 * 60 * 60;
+    private static final int MAX_LOGIN_ATTEMPTS = 5;
+    private static final String LOCKED_MESSAGE =
+            "ログインに5回失敗したため、このメールアドレスはロックされました。管理者にお問い合わせください。";
     private AuthApi() {}
 
     static String cookieName() {
@@ -52,7 +55,7 @@ final class AuthApi {
     static void login(HttpExchange exchange) throws Exception {
         if (!Api.method(exchange, "POST")) return;
         Map<String, Object> input = Http.body(exchange);
-        String email = Api.string(input.get("email"));
+        String email = Api.string(input.get("email")).trim().toLowerCase(Locale.ROOT);
         String password = Api.string(input.get("password"));
         if (email.isEmpty() || password.isEmpty()) {
             message(exchange, 400, "メールアドレスとパスワードを入力してください");
@@ -70,11 +73,24 @@ final class AuthApi {
                     message(exchange, 403, "メール認証が完了していません");
                     return;
                 }
-                if (!BCrypt.verifyer(null, LongPasswordStrategies.truncate(BCrypt.Version.VERSION_2A))
-                        .verify(password.toCharArray(), user.getString("password_hash")).verified) {
-                    message(exchange, 401, "メールアドレスまたはパスワードが違います");
+                Object userId = user.getObject("id");
+                // Count before checking the password, so parallel requests cannot exceed the limit.
+                int attempt = countLoginAttempt(db, userId);
+                if (attempt == 0) {
+                    message(exchange, 423, LOCKED_MESSAGE);
                     return;
                 }
+                if (!BCrypt.verifyer(null, LongPasswordStrategies.truncate(BCrypt.Version.VERSION_2A))
+                        .verify(password.toCharArray(), user.getString("password_hash")).verified) {
+                    if (attempt >= MAX_LOGIN_ATTEMPTS) {
+                        message(exchange, 423, LOCKED_MESSAGE);
+                    } else {
+                        message(exchange, 401, "メールアドレスまたはパスワードが違います（残り"
+                                + (MAX_LOGIN_ATTEMPTS - attempt) + "回）");
+                    }
+                    return;
+                }
+                resetLoginAttempts(db, userId);
                 String session = token();
                 try (PreparedStatement insert = db.prepareStatement(
                         "INSERT INTO sessions (user_id, session_token, expires_at) VALUES (?, ?, now() + interval '7 days')")) {
@@ -85,6 +101,28 @@ final class AuthApi {
                 setCookie(exchange, session, SESSION_SECONDS);
                 Http.json(exchange, 200, Map.of("message", "ログイン成功", "role", user.getString("role")));
             }
+        }
+    }
+
+    /** Returns the number of this attempt, or 0 if the account is already locked. */
+    private static int countLoginAttempt(Connection db, Object userId) throws SQLException {
+        try (PreparedStatement count = db.prepareStatement("""
+                UPDATE users SET failed_login_count = failed_login_count + 1
+                WHERE id = ? AND failed_login_count < ?
+                RETURNING failed_login_count
+                """)) {
+            count.setObject(1, userId);
+            count.setInt(2, MAX_LOGIN_ATTEMPTS);
+            try (ResultSet rows = count.executeQuery()) {
+                return rows.next() ? rows.getInt(1) : 0;
+            }
+        }
+    }
+
+    private static void resetLoginAttempts(Connection db, Object userId) throws SQLException {
+        try (PreparedStatement update = db.prepareStatement("UPDATE users SET failed_login_count = 0 WHERE id = ?")) {
+            update.setObject(1, userId);
+            update.executeUpdate();
         }
     }
 

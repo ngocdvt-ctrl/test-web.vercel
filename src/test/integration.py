@@ -73,7 +73,8 @@ try:
         time.sleep(1)
     else:
         raise RuntimeError("PostgreSQL did not start")
-    for migration in ("001_create_users.sql", "002_create_sessions.sql", "003_create_posts.sql"):
+    for migration in ("001_create_users.sql", "002_create_sessions.sql", "003_create_posts.sql",
+                      "004_add_failed_login_count.sql"):
         sql((ROOT / "db" / migration).read_text(encoding="utf-8"))
     sql(f"""
         INSERT INTO posts(id, title, content, published) VALUES
@@ -133,6 +134,21 @@ try:
     expect(request("POST", "/api/register", long_account)[0], 201)
     sql("UPDATE users SET status = 'active' WHERE email = 'long@example.test';")
     expect(request("POST", "/api/login", {"email": long_account["email"], "password": long_account["password"]})[0], 200)
+    legacy = {"email": " Legacy@Example.TEST ", "password": "1234"}
+    wrong = {"email": "legacy@example.test", "password": "wrong"}
+    for _ in range(4):
+        expect(request("POST", "/api/login", wrong)[0], 401)
+    expect(request("POST", "/api/login", legacy)[0], 200)  # 5th try succeeds and resets the counter
+    for _ in range(4):
+        expect(request("POST", "/api/login", wrong)[0], 401)
+    expect(request("POST", "/api/login", wrong)[0], 423)
+    expect(request("POST", "/api/login", legacy)[0], 423)
+    sql("UPDATE users SET failed_login_count = 0 WHERE email = 'legacy@example.test';")
+    with ThreadPoolExecutor(max_workers=12) as executor:
+        statuses = list(executor.map(lambda _: request("POST", "/api/login", wrong)[0], range(12)))
+    expect(sorted(statuses), [401] * 4 + [423] * 8)
+    sql("UPDATE users SET failed_login_count = 0 WHERE email = 'legacy@example.test';")
+    expect(request("POST", "/api/login", legacy)[0], 200)
     # Existing Node bcrypt hashes commonly use the $2b$ prefix.
     sql("UPDATE users SET password_hash = '$2b$' || substring(password_hash FROM 5) WHERE email = 'test@example.test';")
     status, headers, _ = request("POST", "/api/login", {"email": account["email"], "password": account["password"]})

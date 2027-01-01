@@ -45,7 +45,10 @@ viết và tệp; `Database.java` kết nối PostgreSQL; `Mail.java` gửi emai
    tự được thay đổi schema khi deploy.
 
 Các script trong `db` dành cho **database trống**, chạy theo thứ tự số. Chúng không
-phải migration cho database đang sử dụng; không chạy lại trên production. Các phiên bản
+phải migration cho database đang sử dụng; không chạy lại trên production. Ngoại lệ:
+`004_add_failed_login_count.sql` phải chạy một lần trên database đang dùng **trước khi
+deploy**, nếu không đăng nhập sẽ lỗi. Tài khoản sai mật khẩu 5 lần bị khóa cho đến khi
+chạy `UPDATE users SET failed_login_count = 0 WHERE email = '...';`. Các phiên bản
 SQL cũ trong repository chưa đầy đủ so với API, vì vậy hãy đối chiếu schema database
 hiện tại trước khi chuyển production, đặc biệt các cột `role`, `updated_at`,
 `verification_token_expires_at`, `last_verification_email_sent_at` và bảng

@@ -43,6 +43,16 @@
   <div class="note">登録済みのメールアドレスとパスワードを入力してください。</div>
 
   <script>
+    // Only follow paths inside this site (prevents open redirect).
+    function safeNext(next) {
+      if (next && next.startsWith("/") && !next.startsWith("//")) {
+        // The URL parser also catches tricks such as "/\evil.example".
+        const url = new URL(next, location.origin);
+        if (url.origin === location.origin) return url.href;
+      }
+      return "dashboard.html";
+    }
+
     async function login() {
       const email = document.getElementById("email").value.trim();
       const password = document.getElementById("password").value;
@@ -74,7 +84,7 @@
           return;
         }
 
-        location.href = "dashboard.html";
+        location.href = safeNext(new URLSearchParams(location.search).get("next"));
       } catch (err) {
         console.error(err);
         errorMessage.textContent = "通信エラーが発生しました";

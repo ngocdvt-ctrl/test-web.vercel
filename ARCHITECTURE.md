@@ -49,7 +49,7 @@ JV_Backend/
 | [Api.java](src/main/java/ngocweb/Api.java) | Định tuyến URL sang hàm xử lý, kiểm tra HTTP method (405), lỗi 400/404 | `DispatcherServlet`, `@RequestMapping` |
 | [AuthApi.java](src/main/java/ngocweb/AuthApi.java) | Đăng ký, xác nhận email, gửi lại, đăng nhập, đăng xuất, thông tin cá nhân, quản trị thành viên | Controller + Service + Spring Security |
 | [PostsApi.java](src/main/java/ngocweb/PostsApi.java) | Xem bài viết, danh sách tệp đính kèm, tạo signed URL để tải tệp | Controller + Service |
-| [Database.java](src/main/java/ngocweb/Database.java) | Đổi `DATABASE_URL` sang dạng JDBC và mở kết nối | `DataSource` |
+| [Database.java](src/main/java/ngocweb/Database.java) | Đổi `DATABASE_URL` sang dạng JDBC và cho mượn kết nối từ connection pool (HikariCP, tối đa 10) | `DataSource` |
 | [Http.java](src/main/java/ngocweb/Http.java) | Tiện ích: đọc/ghi JSON, cookie, query string, redirect; giới hạn body 1 MB | `@RequestBody`, `ResponseEntity` |
 | [Mail.java](src/main/java/ngocweb/Mail.java) | Soạn và gửi email xác nhận qua Brevo | `JavaMailSender` |
 
@@ -63,7 +63,7 @@ SQL được viết trực tiếp bằng JDBC `PreparedStatement` trong `AuthApi
 | POST | `/api/register` | Tạo tài khoản `pending`, gửi email xác nhận | Ai cũng được |
 | GET | `/api/verify?token=` | Kích hoạt tài khoản | Ai có link |
 | POST | `/api/resend` | Gửi lại email (chờ 60 giây giữa 2 lần) | Ai cũng được |
-| POST | `/api/login` | Đăng nhập, cấp cookie session | Tài khoản `active` |
+| POST | `/api/login` | Đăng nhập, cấp cookie session; sai 5 lần thì khóa tài khoản (423) | Tài khoản `active` |
 | POST | `/api/logout` | Xóa session và cookie | Không bắt buộc |
 | GET / PATCH | `/api/me` | Xem / sửa tên, số điện thoại; gia hạn session | Đăng nhập |
 | GET / DELETE | `/api/admin/users` | Xem danh sách / xóa thành viên | Admin |
@@ -77,11 +77,10 @@ SQL được viết trực tiếp bằng JDBC `PreparedStatement` trong `AuthApi
 | File | Nhiệm vụ |
 |---|---|
 | `index.html` + `script.js` | Trang chủ, nút đăng nhập/đăng xuất theo trạng thái |
-| `register.html` | Form nhập thông tin đăng ký |
-| `register-confirm.html` | Xác nhận thông tin, gọi `/api/register` |
+| `register.html` | Form đăng ký và bước xác nhận (cùng một trang), gọi `/api/register`; mật khẩu không lưu vào trình duyệt |
 | `register-pending.html` | Chờ xác nhận email, nút gửi lại |
 | `register-success.html` | Trang hiện ra sau khi xác nhận thành công |
-| `login.html` | Đăng nhập |
+| `login.html` | Đăng nhập, quay lại trang trong `?next=` (chỉ đường dẫn nội bộ) |
 | `dashboard.html` + `auth.js` | Trang cá nhân; admin có thêm phần quản lý thành viên |
 | `post.html` | Xem bài viết và tải tệp |
 | `base.css`, `style.css`, `auth.css` | Giao diện (chung, trang chủ, các trang tài khoản) |
@@ -116,8 +115,9 @@ erDiagram
     }
 ```
 
-Script trong `db/` (`001` users, `002` sessions, `003` posts + attachments) chỉ dành cho
-database trống, không tự chạy khi deploy.
+Script trong `db/` (`001` users, `002` sessions, `003` posts + attachments) chỉ dành cho database trống, không tự chạy khi deploy.
+Riêng `004` (cột `users.failed_login_count`: số lần đăng nhập sai liên tiếp) phải chạy một lần trên database đang dùng.
+Mở khóa: `UPDATE users SET failed_login_count = 0 WHERE email = '...';`
 
 ## 7. Hai luồng quan trọng
 
@@ -146,9 +146,10 @@ sequenceDiagram
     participant J as AuthApi
     participant D as PostgreSQL
     B->>J: POST /api/login
-    J->>D: SELECT user theo email
+    J->>D: SELECT user theo email (đã đổi thành chữ thường)
+    J->>D: tăng users.failed_login_count (đủ 5 thì trả 423)
     J->>J: kiểm tra status và bcrypt
-    J->>D: INSERT session (7 ngày)
+    J->>D: đúng mật khẩu: xóa bộ đếm, INSERT session (7 ngày)
     J-->>B: Set-Cookie (HttpOnly, SameSite=Lax)
     B->>J: GET /api/me (kèm cookie)
     J->>D: JOIN sessions và users
@@ -160,6 +161,7 @@ sequenceDiagram
 | Thư viện | Dùng để |
 |---|---|
 | `postgresql` | JDBC driver |
+| `HikariCP` + `slf4j-simple` | Connection pool và log của nó |
 | `jackson-databind` | JSON |
 | `bcrypt` (at.favre.lib) | Hash mật khẩu |
 | `google-cloud-storage` | Signed URL |
@@ -168,8 +170,7 @@ Biến môi trường: `DATABASE_URL`, `APP_BASE_URL`, `BREVO_API_KEY`, `MAIL_FR
 `GCS_BUCKET`, `GCS_SERVICE_ACCOUNT_JSON_B64`, `COOKIE_NAME`, `PORT`
 (chi tiết trong [README.md](README.md)).
 
-Kiểm thử: [integration.py](src/test/integration.py) dựng PostgreSQL và ứng dụng trong
-container tạm rồi gọi API; [TestMailServer.java](src/test/java/ngocweb/TestMailServer.java)
+Kiểm thử: [integration.py](src/test/integration.py) dựng PostgreSQL và ứng dụng trong container tạm rồi gọi API; [TestMailServer.java](src/test/java/ngocweb/TestMailServer.java)
 giả lập Brevo.
 
 ## 9. Câu hỏi phỏng vấn có thể gặp
@@ -181,12 +182,7 @@ giả lập Brevo.
 - Transaction, `FOR UPDATE` và advisory lock tránh race condition.
 
 **Hạn chế nên biết (có thể cải tiến để luyện tập):**
-- Chưa có connection pool: mỗi request mở một kết nối mới (nên dùng HikariCP).
 - Chưa tách lớp Controller / Service / Repository; `AuthApi.java` đang làm quá nhiều việc.
-- Đăng nhập chưa giới hạn số lần thử (rate limit).
-- `register.html` giữ tạm mật khẩu trong `sessionStorage`.
-- Đăng ký đổi email thành chữ thường nhưng đăng nhập thì không, nên gõ chữ hoa sẽ đăng nhập thất bại.
-- `post.html` gửi tham số `?next=` nhưng `login.html` luôn chuyển về dashboard.
 
 Thứ tự đọc code gợi ý: `Main` → `Api` → `Http` → `Database` → `AuthApi.login` →
 `AuthApi.register` → `PostsApi` → `Mail`.
