@@ -96,6 +96,13 @@
     </section>
   </div>
 
+  <dialog id="notice-dialog" class="notice-dialog" aria-labelledby="notice-text">
+    <form method="dialog">
+      <p id="notice-text"></p>
+      <button type="submit" class="btn btn-primary">OK</button>
+    </form>
+  </dialog>
+
   <script src="auth.js"></script>
 
   <script>
@@ -240,7 +247,7 @@
       refresh();
 
       saveButton.addEventListener("click", async () => {
-        const message = document.getElementById("users-message");
+        document.getElementById("users-message").textContent = "";
         const role = select.value;
         select.disabled = true;
         saveButton.disabled = true;
@@ -254,7 +261,7 @@
           if (res.ok) {
             // Update only this row so unsaved changes in other rows are kept.
             user.role = role;
-            message.textContent = `「${user.name}」のロールを ${role} に変更しました`;
+            showNotice(`「${user.name}」のロールを ${role} に変更しました`);
           } else {
             const errors = {
               401: "セッションが無効です。再度ログインしてください",
@@ -262,16 +269,21 @@
               404: "会員が見つかりません",
               409: "このロールは変更できません（管理者は最低1人必要です）",
             };
-            message.textContent = errors[res.status] || "ロールを変更できませんでした";
+            showNotice(errors[res.status] || "ロールを変更できませんでした");
           }
         } catch (err) {
           console.error("Failed to change role:", err);
-          message.textContent = "ロールを変更できませんでした。もう一度お試しください。";
+          showNotice("ロールを変更できませんでした。もう一度お試しください。");
         } finally {
           select.disabled = false;
           refresh();
         }
       });
+    }
+
+    function showNotice(text) {
+      document.getElementById("notice-text").textContent = text;
+      document.getElementById("notice-dialog").showModal();
     }
 
     async function deleteUser(user, button) {

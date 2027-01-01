@@ -165,6 +165,26 @@ body.is-protected{ visibility: hidden; }
 .users-table tbody tr:last-child td{ border-bottom:0; }
 .delete-user-btn{ color:var(--danger); }
 
+.notice-dialog{
+  margin:auto; /* base.css resets margins, which would un-center the dialog */
+  width:min(400px, calc(100% - 32px));
+  padding:28px 24px;
+  border:0;
+  border-radius:var(--radius);
+  box-shadow:0 20px 60px rgba(2,6,23,.3);
+  color:var(--text);
+  text-align:center;
+}
+.notice-dialog::backdrop{ background:rgba(2,6,23,.45); }
+.notice-dialog p{ margin-bottom:20px; font-weight:700; overflow-wrap:anywhere; }
+.notice-dialog .btn{ min-width:110px; }
+.notice-dialog .btn,
+.notice-dialog .btn:hover{
+  border-color:#15803d;
+  background:#15803d;
+  color:#fff;
+}
+
 .users-table td.user-actions .btn + .btn{ margin-left:8px; }
 .users-table tr.self-row{ background:#f8fafc; }
 .role-editor{ position:relative; display:inline-block; }
