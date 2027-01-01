@@ -115,7 +115,10 @@
 
   function setLoggedOutUI(mainBtn, menu, logoutBtn) {
     mainBtn.textContent = "ログイン";
-    mainBtn.href = "login.html";
+    // From a post, come back to that post after logging in.
+    mainBtn.href = location.pathname.endsWith("/post.html")
+      ? `login.html?next=${encodeURIComponent(location.pathname + location.search)}`
+      : "login.html";
     menu.classList.remove("is-logged-in");
 
     if (logoutBtn) {

@@ -94,6 +94,18 @@
         <div class="brand-sub">DIGITAL CREATIVE SOLUTION</div>
       </div>
     </a>
+
+    <div class="header-right" id="header-auth-slot" style="visibility:hidden;">
+      <div class="auth-menu" id="auth-menu">
+        <a class="btn btn-outline" href="login.html" id="auth-main-btn">ログイン</a>
+
+        <div class="auth-dropdown" id="auth-dropdown">
+          <button type="button" class="auth-logout-btn" onclick="logoutFromIndex()">
+            ログアウト
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <main class="post-wrap">
@@ -121,6 +133,7 @@
     <div id="post-notice" class="notice"></div>
   </main>
 
+  <script src="script.js"></script>
   <script>
     // ===== Helpers =====
     function mustGet(id) {
