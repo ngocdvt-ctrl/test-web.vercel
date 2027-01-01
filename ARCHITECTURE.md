@@ -32,8 +32,8 @@ JV_Backend/
 │  └─ test/                    ← kiểm thử
 ├─ public/                     ← giao diện (frontend)
 ├─ db/                         ← script tạo bảng cho database trống
-├─ pom.xml                     ← khai báo thư viện và cách build (Maven)
-├─ Dockerfile.vercel           ← cách đóng gói và chạy trên Vercel
+├─ pom.xml                     ← Khai báo thư viện cần có và quy tắc để Maven build ra file .jar
+├─ Dockerfile.vercel           ← Chỉ dẫn dựng môi trường, lấy file .jar cùng các phần đi kèm (như public/ chứa HTML/CSS/JS) đặt cùng vào trong một container/image rồi khởi chạy trên Vercel.
 ├─ .dockerignore / .gitignore  ← file không đưa vào image / Git
 ├─ README.md                   ← hướng dẫn chạy, triển khai, biến môi trường
 └─ ARCHITECTURE.md             ← tài liệu này
@@ -67,7 +67,7 @@ SQL được viết trực tiếp bằng JDBC `PreparedStatement` trong `AuthApi
 | POST | `/api/logout` | Xóa session và cookie | Không bắt buộc |
 | GET / PATCH | `/api/me` | Xem / sửa tên, số điện thoại; gia hạn session | Đăng nhập |
 | GET / DELETE | `/api/admin/users` | Xem danh sách / xóa thành viên | Admin |
-| PATCH | `/api/admin/users/role` | Đổi role (giao diện hiện chưa gọi API này) | Admin |
+| PATCH | `/api/admin/users/role` | Đổi role| Admin |
 | GET | `/api/posts/{id}` | Xem bài viết đã publish | Ai cũng được |
 | GET | `/api/posts/{id}/attachments` | Danh sách tệp | Đăng nhập |
 | GET | `/api/attachments/{id}/download` | Chuyển hướng tới signed URL (hạn 5 phút) | Đăng nhập |

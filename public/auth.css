@@ -108,13 +108,13 @@ body.is-protected{ visibility: hidden; }
   display:flex;
   justify-content:space-between;
   align-items:center;
-  max-width:1000px;
+  max-width:1200px;
   margin:0 auto;
   padding:20px;
 }
 .dashboard-title{ font-size:22px; font-weight:700; }
 .dashboard-content{
-  max-width:1000px;
+  max-width:1200px;
   margin:0 auto;
   padding:0 20px 40px;
 }
@@ -164,6 +164,49 @@ body.is-protected{ visibility: hidden; }
 .users-table th{ background:#f8fafc; }
 .users-table tbody tr:last-child td{ border-bottom:0; }
 .delete-user-btn{ color:var(--danger); }
+
+.users-table td.user-actions .btn + .btn{ margin-left:8px; }
+.users-table tr.self-row{ background:#f8fafc; }
+.role-editor{ position:relative; display:inline-block; }
+.role-editor select,
+.role-locked{
+  display:inline-block;
+  min-width:100px;
+  padding:8px 10px;
+  border:1px solid var(--border);
+  border-radius:8px;
+  background:#fff;
+  color:var(--text);
+  font:inherit;
+}
+.role-locked{
+  background:#f1f5f9;
+  color:var(--muted);
+  cursor:not-allowed;
+}
+.role-editor.changed select{
+  border-color:#3aafc4;
+  box-shadow:0 0 0 3px rgba(58,175,196,.3);
+}
+.role-changed-badge{
+  display:none;
+  position:absolute;
+  top:-11px;
+  right:-26px;
+  padding:0 7px;
+  border-radius:999px;
+  background:#ffedd5;
+  color:#c2410c;
+  font-size:11px;
+  pointer-events:none;
+}
+.role-editor.changed .role-changed-badge{ display:block; }
+.save-role-btn:not(:disabled),
+.save-role-btn:not(:disabled):hover{
+  border-color:#15803d;
+  background:#15803d;
+  color:#fff;
+}
 
 /* Profile table */
 .profile-table{

@@ -167,17 +167,43 @@
           const date = user.created_at
             ? new Date(user.created_at).toLocaleDateString("ja-JP")
             : "";
-          [user.name, user.email, user.phone, user.role, user.status, date].forEach((value) => {
+          const isSelf = String(user.id) === String(currentUser.id);
+          const addCell = (value) => {
             const cell = document.createElement("td");
             cell.textContent = value ?? "";
             row.appendChild(cell);
-          });
+            return cell;
+          };
+          [user.name, user.email, user.phone].forEach(addCell);
+          const roleCell = addCell("");
+          [user.status, date].forEach(addCell);
+
           const action = document.createElement("td");
+          action.className = "user-actions";
+          const saveButton = document.createElement("button");
+          saveButton.type = "button";
+          saveButton.className = "btn btn-outline save-role-btn";
+          saveButton.textContent = "保存";
+          saveButton.disabled = true;
+          saveButton.setAttribute("aria-label", `${user.name}（${user.email}）のロールを保存`);
+          action.appendChild(saveButton);
+
+          if (isSelf) {
+            row.className = "self-row";
+            const locked = document.createElement("span");
+            locked.className = "role-locked";
+            locked.textContent = `🔒 ${user.role}`;
+            locked.title = "自分自身のロールは変更できません";
+            roleCell.appendChild(locked);
+          } else {
+            setupRoleEditor(user, roleCell, saveButton);
+          }
+
           const button = document.createElement("button");
           button.type = "button";
           button.className = "btn btn-outline delete-user-btn";
           button.textContent = "削除";
-          button.disabled = String(user.id) === String(currentUser.id);
+          button.disabled = isSelf;
           button.setAttribute("aria-label", `${user.name}（${user.email}）を削除`);
           if (button.disabled) button.title = "自分自身は削除できません";
           button.addEventListener("click", () => deleteUser(user, button));
@@ -190,6 +216,62 @@
         console.error("Failed to load users:", err);
         message.textContent = "会員一覧を取得できませんでした。もう一度お試しください。";
       }
+    }
+
+    function setupRoleEditor(user, cell, saveButton) {
+      const editor = document.createElement("div");
+      editor.className = "role-editor";
+      const select = document.createElement("select");
+      select.setAttribute("aria-label", `${user.name}（${user.email}）のロール`);
+      ["user", "admin"].forEach((role) => select.add(new Option(role, role)));
+      select.value = user.role;
+      const badge = document.createElement("span");
+      badge.className = "role-changed-badge";
+      badge.textContent = "● 変更あり";
+      editor.append(select, badge);
+      cell.appendChild(editor);
+
+      const refresh = () => {
+        const changed = select.value !== user.role;
+        editor.classList.toggle("changed", changed);
+        saveButton.disabled = !changed;
+      };
+      select.addEventListener("change", refresh);
+      refresh();
+
+      saveButton.addEventListener("click", async () => {
+        const message = document.getElementById("users-message");
+        const role = select.value;
+        select.disabled = true;
+        saveButton.disabled = true;
+        try {
+          const res = await fetch("/api/admin/users/role", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({ email: user.email, role }),
+          });
+          if (res.ok) {
+            // Update only this row so unsaved changes in other rows are kept.
+            user.role = role;
+            message.textContent = `「${user.name}」のロールを ${role} に変更しました`;
+          } else {
+            const errors = {
+              401: "セッションが無効です。再度ログインしてください",
+              403: "アクセス権限がありません",
+              404: "会員が見つかりません",
+              409: "このロールは変更できません（管理者は最低1人必要です）",
+            };
+            message.textContent = errors[res.status] || "ロールを変更できませんでした";
+          }
+        } catch (err) {
+          console.error("Failed to change role:", err);
+          message.textContent = "ロールを変更できませんでした。もう一度お試しください。";
+        } finally {
+          select.disabled = false;
+          refresh();
+        }
+      });
     }
 
     async function deleteUser(user, button) {
